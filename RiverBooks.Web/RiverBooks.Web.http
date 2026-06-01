@@ -1,0 +1,172 @@
+@HostAddress = http://localhost:5125
+
+GET {{HostAddress}}/books
+Accept: application/json
+
+###
+
+@BookID=b89f6cd7-4693-457b-9009-02205dbbfe46
+GET {{HostAddress}}/books/{{BookID}}
+Accept: application/json
+
+###
+
+POST {{HostAddress}}/books
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": "b89f6cd7-4693-457b-9009-02205dbbfe46",
+  "title": "The Stranger",
+  "author": "Albert Camus",
+  "price": 29.99
+}
+
+###
+
+# Test the location header
+GET {{HostAddress}}/books/b89f6cd7-4693-457b-9009-02205dbbfe46
+Accept: application/json
+
+###
+
+DELETE {{HostAddress}}/books/b89f6cd7-4693-457b-9009-02205dbbfe46
+Accept: application/json
+
+###
+
+POST {{HostAddress}}/books/b89f6cd7-4693-457b-9009-02205dbbfe46/pricehistory
+Accept: application/json
+Content-Type: application/json
+
+{
+  "newPrice": 19.99
+}
+
+###
+
+# CREATE USER
+
+POST {{HostAddress}}/users
+Accept: application/json
+Content-Type: application/json
+
+{
+  "email":"steve3@test.com",
+  "password":"Pass@word1"
+}
+
+###
+
+# LOGIN
+
+POST {{HostAddress}}/users/login
+Accept: application/json
+Content-Type: application/json
+
+{
+  "email":"steve3@test.com",
+  "password":"Pass@word1"
+}
+
+###
+
+@token=eyJhbGciOiJodHRwOi8vd3d3LnczLm9yZy8yMDAxLzA0L3htbGRzaWctbW9yZSNobWFjLXNoYTI1NiIsInR5cCI6IkpXVCJ9.eyJFbWFpbEFkZHJlc3MiOiJzdGV2ZTNAdGVzdC5jb20iLCJpYXQiOjE3ODAyNTE0NTMsImV4cCI6MTc4MDI1NTA1MywibmJmIjoxNzgwMjUxNDUzfQ.exNSvPU-T4q7gYgqTw4uzE9casEFbYtA5YHbP9v5rZM
+
+# Add item to cart
+POST {{HostAddress}}/cart
+Accept: text/plain
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "bookId":"b89f6cd7-4693-457b-9009-02205dbbfe46",
+  "quantity":5
+}
+
+###
+
+# List items in cart
+GET {{HostAddress}}/cart
+Accept: application/json
+Authorization: Bearer {{token}}
+
+###
+
+# List All Orders
+GET {{HostAddress}}/orders
+Accept: application/json
+Authorization: Bearer {{token}}
+
+###
+
+# Checkout Cart
+POST {{HostAddress}}/cart/checkout
+Accept: application/json
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "shippingAddressId":"c84bc5da-72e2-49ed-8fc1-3eb50426d4d0",
+  "billingAddressId":"c84bc5da-72e2-49ed-8fc1-3eb50426d4d0"
+}
+
+###
+
+# List Addresses
+
+GET {{HostAddress}}/users/addresses
+Accept: application/json
+Authorization: Bearer {{token}}
+
+###
+
+# Add Address to User
+POST {{HostAddress}}/users/addresses
+Accept: application/json
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "street1": "2 Main St.",
+  "street2": "Number 722",
+  "city":"Silent Hill",
+  "state":"OH",
+  "postalCode":"12345-6789",
+  "country":"USA"
+}
+
+###
+
+# FLUSH CACHE
+
+POST {{HostAddress}}/flushcache
+Accept: application/json
+Content-Type: application/json
+
+{
+}
+
+###
+
+# LIST EMAILS
+
+GET {{HostAddress}}/emails
+Accept: application/json
+Authorization: Bearer {{token}}
+
+###
+
+# TOP SALES 1 - REACH IN REPORTING
+
+GET {{HostAddress}}/topsales?month=5&year=2026
+Accept: application/json
+
+###
+
+# TOP SALES 2 - EVENT INGESTION CUSTOM DB
+
+GET {{HostAddress}}/topsales2?month=5&year=2026
+Accept: application/json
+
+###
