@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations.Schema;
+using OrderProcessing.Contracts;
 using RiverBooks.SharedKernel;
 
 namespace RiverBooks.OrderProcessing.Domain;
@@ -11,6 +12,18 @@ internal class Order : IHaveDomainEvents
   public Address BillingAddress { get; private set; } = default!;
   private readonly List<OrderItem> _orderItems = new();
   public IReadOnlyCollection<OrderItem> OrderItems => _orderItems.AsReadOnly();
+  public decimal Total => _orderItems.Sum(oi => oi.UnitPrice * oi.Quantity);
+  public OrderStatus Status { get; private set; } = OrderStatus.Pending;
+
+  public void Confirm()
+  {
+    if (Status != OrderStatus.Pending)
+    {
+      throw new InvalidOperationException($"Cannot confirm an Order with status {Status}.");
+    }
+
+    Status = OrderStatus.Confirmed;
+  }
 
   private List<DomainEventBase> _domainEvents = new();
   [NotMapped]

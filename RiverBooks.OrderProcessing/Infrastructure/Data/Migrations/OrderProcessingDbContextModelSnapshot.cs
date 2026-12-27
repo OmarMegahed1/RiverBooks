@@ -11,7 +11,7 @@ using RiverBooks.OrderProcessing.Infrastructure.Data;
 
 namespace RiverBooks.OrderProcessing.Data.Migrations
 {
-  [DbContext(typeof(OrderProcessingDbContext))]
+    [DbContext(typeof(OrderProcessingDbContext))]
     partial class OrderProcessingDbContextModelSnapshot : ModelSnapshot
     {
         protected override void BuildModel(ModelBuilder modelBuilder)
@@ -222,7 +222,7 @@ namespace RiverBooks.OrderProcessing.Data.Migrations
                     b.ToTable("AspNetUserTokens", "OrderProcessing");
                 });
 
-            modelBuilder.Entity("RiverBooks.OrderProcessing.Order", b =>
+            modelBuilder.Entity("RiverBooks.OrderProcessing.Domain.Order", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
@@ -230,10 +230,17 @@ namespace RiverBooks.OrderProcessing.Data.Migrations
                     b.Property<DateTimeOffset>("DateCreated")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Pending");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.ComplexProperty<Dictionary<string, object>>("BillingAddress", "RiverBooks.OrderProcessing.Order.BillingAddress#Address", b1 =>
+                    b.ComplexProperty<Dictionary<string, object>>("BillingAddress", "RiverBooks.OrderProcessing.Domain.Order.BillingAddress#Address", b1 =>
                         {
                             b1.IsRequired();
 
@@ -268,7 +275,7 @@ namespace RiverBooks.OrderProcessing.Data.Migrations
                                 .HasColumnType("nvarchar(50)");
                         });
 
-                    b.ComplexProperty<Dictionary<string, object>>("ShippingAddress", "RiverBooks.OrderProcessing.Order.ShippingAddress#Address", b1 =>
+                    b.ComplexProperty<Dictionary<string, object>>("ShippingAddress", "RiverBooks.OrderProcessing.Domain.Order.ShippingAddress#Address", b1 =>
                         {
                             b1.IsRequired();
 
@@ -308,7 +315,7 @@ namespace RiverBooks.OrderProcessing.Data.Migrations
                     b.ToTable("Orders", "OrderProcessing");
                 });
 
-            modelBuilder.Entity("RiverBooks.OrderProcessing.OrderItem", b =>
+            modelBuilder.Entity("RiverBooks.OrderProcessing.Domain.OrderItem", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
@@ -389,14 +396,14 @@ namespace RiverBooks.OrderProcessing.Data.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("RiverBooks.OrderProcessing.OrderItem", b =>
+            modelBuilder.Entity("RiverBooks.OrderProcessing.Domain.OrderItem", b =>
                 {
-                    b.HasOne("RiverBooks.OrderProcessing.Order", null)
+                    b.HasOne("RiverBooks.OrderProcessing.Domain.Order", null)
                         .WithMany("OrderItems")
                         .HasForeignKey("OrderId");
                 });
 
-            modelBuilder.Entity("RiverBooks.OrderProcessing.Order", b =>
+            modelBuilder.Entity("RiverBooks.OrderProcessing.Domain.Order", b =>
                 {
                     b.Navigation("OrderItems");
                 });

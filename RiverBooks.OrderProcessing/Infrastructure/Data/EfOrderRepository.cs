@@ -18,6 +18,13 @@ internal class EfOrderRepository : IOrderRepository
     await _dbContext.Orders.AddAsync(order);
   }
 
+  public async Task<Order?> GetByIdAsync(Guid orderId)
+  {
+    return await _dbContext.Orders
+      .Include(o => o.OrderItems)
+      .SingleOrDefaultAsync(o => o.Id == orderId);
+  }
+
   public async Task<List<Order>> ListByUserIdAsync(Guid userId)
   {
     return await _dbContext.Orders
