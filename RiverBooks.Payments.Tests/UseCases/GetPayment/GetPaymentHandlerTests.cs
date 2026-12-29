@@ -13,7 +13,7 @@ public class GetPaymentHandlerTests
   [Fact]
   public async Task ReturnsPaymentForItsOwnerAsync()
   {
-    var payment = Payment.Factory.Create(
+    var payment = Payment.Create(
       Guid.NewGuid(), TestData.DefaultUserId, 46.75m, PaymentMethod.VodafoneCash);
 
     var repository = new FakePaymentRepository();
@@ -48,7 +48,7 @@ public class GetPaymentHandlerTests
   [Fact]
   public async Task ReturnsForbiddenWhenPaymentBelongsToAnotherUserAsync()
   {
-    var payment = Payment.Factory.Create(
+    var payment = Payment.Create(
       Guid.NewGuid(), Guid.NewGuid(), 12m, PaymentMethod.Card);
     var repository = new FakePaymentRepository();
     await repository.AddAsync(payment);

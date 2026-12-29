@@ -4,7 +4,6 @@ using OrderProcessing.Contracts;
 using RiverBooks.Payments.Contracts;
 using RiverBooks.Payments.Domain;
 using RiverBooks.Payments.Interfaces;
-using RiverBooks.Users.Contracts;
 
 namespace RiverBooks.Payments.UseCases.CreatePayment;
 
@@ -27,11 +26,8 @@ internal class CreatePaymentHandler :
   public async Task<Result<PaymentDto>> Handle(CreatePaymentCommand command,
     CancellationToken cancellationToken)
   {
-    // Resolve the authenticated User from the EmailAddress claim.
-    var userResult = await _mediator.Send(
-      new UserDetailsByEmailQuery(command.EmailAddress),
-      cancellationToken);
-    if (!userResult.IsSuccess)
+    var user = await UserResolution.ResolveAsync(_mediator, command.EmailAddress, cancellationToken);
+    if (user is null)
     {
       return Result.Forbidden();
     }
@@ -48,7 +44,7 @@ internal class CreatePaymentHandler :
 
     // Ownership check before any other check so a foreign Order neither
     // reveals its state nor its total.
-    if (order.UserId != userResult.Value.UserId)
+    if (order.UserId != user.UserId)
     {
       return Result.Forbidden();
     }
@@ -73,8 +69,8 @@ internal class CreatePaymentHandler :
       return Result.Invalid(validationError);
     }
 
-    var payment = Payment.Factory.Create(command.OrderId,
-      userResult.Value.UserId,
+    var payment = Payment.Create(command.OrderId,
+      user.UserId,
       command.Amount,
       command.Method);
 

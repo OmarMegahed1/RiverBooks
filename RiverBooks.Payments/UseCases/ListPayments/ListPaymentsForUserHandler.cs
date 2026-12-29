@@ -2,7 +2,6 @@
 using MediatR;
 using RiverBooks.Payments.Contracts;
 using RiverBooks.Payments.Interfaces;
-using RiverBooks.Users.Contracts;
 
 namespace RiverBooks.Payments.UseCases.ListPayments;
 
@@ -22,15 +21,13 @@ internal class ListPaymentsForUserHandler :
   public async Task<Result<List<PaymentDto>>> Handle(ListPaymentsForUserCommand command,
     CancellationToken cancellationToken)
   {
-    var userResult = await _mediator.Send(
-      new UserDetailsByEmailQuery(command.EmailAddress),
-      cancellationToken);
-    if (!userResult.IsSuccess)
+    var user = await UserResolution.ResolveAsync(_mediator, command.EmailAddress, cancellationToken);
+    if (user is null)
     {
       return Result.Forbidden();
     }
 
-    var payments = await _paymentRepository.ListByUserIdAsync(userResult.Value.UserId);
+    var payments = await _paymentRepository.ListByUserIdAsync(user.UserId);
 
     return Result.Success(payments.Select(p => p.ToDto()).ToList());
   }

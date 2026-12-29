@@ -13,9 +13,9 @@ public class ListPaymentsForUserHandlerTests
   [Fact]
   public async Task ReturnsOnlyTheAuthenticatedUsersPaymentsAsync()
   {
-    var mine = Payment.Factory.Create(
+    var mine = Payment.Create(
       Guid.NewGuid(), TestData.DefaultUserId, 10m, PaymentMethod.Card);
-    var theirs = Payment.Factory.Create(
+    var theirs = Payment.Create(
       Guid.NewGuid(), Guid.NewGuid(), 5m, PaymentMethod.Fawry);
 
     var repository = new FakePaymentRepository();

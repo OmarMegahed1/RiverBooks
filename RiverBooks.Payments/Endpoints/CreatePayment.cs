@@ -1,5 +1,4 @@
-﻿using System.Security.Claims;
-using Ardalis.Result;
+﻿using Ardalis.Result;
 using Ardalis.Result.AspNetCore;
 using FastEndpoints;
 using MediatR;
@@ -25,7 +24,7 @@ internal class CreatePayment : Endpoint<CreatePaymentRequest, CreatePaymentRespo
   public override async Task HandleAsync(CreatePaymentRequest request,
     CancellationToken ct)
   {
-    var emailAddress = User.FindFirstValue("EmailAddress")!;
+    var emailAddress = EndpointUser.GetEmailAddress(User);
 
     var command = new CreatePaymentCommand(
       emailAddress,
@@ -35,12 +34,13 @@ internal class CreatePayment : Endpoint<CreatePaymentRequest, CreatePaymentRespo
 
     var result = await _mediator.Send(command, ct);
 
-    if (!result.IsSuccess)
+    if (result.IsSuccess)
+    {
+      await SendAsync(new CreatePaymentResponse(result.Value), 201, ct);
+    }
+    else
     {
       await SendResultAsync(result.ToMinimalApiResult());
-      return;
     }
-
-    await SendAsync(new CreatePaymentResponse(result.Value), 201, ct);
   }
 }

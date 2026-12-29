@@ -115,7 +115,7 @@ public class CreatePaymentHandlerTests
       user: TestData.DefaultUser);
 
     // A Payment for this Order already exists.
-    var existing = Payment.Factory.Create(OrderId, TestData.DefaultUserId, OrderTotal, PaymentMethod.Card);
+    var existing = Payment.Create(OrderId, TestData.DefaultUserId, OrderTotal, PaymentMethod.Card);
     await repository.AddAsync(existing);
     await repository.SaveChangesAsync();
 

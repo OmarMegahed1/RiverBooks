@@ -1,5 +1,4 @@
-﻿using System.Security.Claims;
-using Ardalis.Result;
+﻿using Ardalis.Result;
 using Ardalis.Result.AspNetCore;
 using FastEndpoints;
 using MediatR;
@@ -24,18 +23,19 @@ internal class ListPayments : EndpointWithoutRequest<ListPaymentsResponse>
 
   public override async Task HandleAsync(CancellationToken ct)
   {
-    var emailAddress = User.FindFirstValue("EmailAddress")!;
+    var emailAddress = EndpointUser.GetEmailAddress(User);
 
     var command = new ListPaymentsForUserCommand(emailAddress);
 
     var result = await _mediator.Send(command, ct);
 
-    if (!result.IsSuccess)
+    if (result.IsSuccess)
+    {
+      await SendAsync(new ListPaymentsResponse(result.Value));
+    }
+    else
     {
       await SendResultAsync(result.ToMinimalApiResult());
-      return;
     }
-
-    await SendAsync(new ListPaymentsResponse(result.Value));
   }
 }

@@ -30,25 +30,22 @@ internal class Payment
       DateCreated);
   }
 
-  internal class Factory
+  internal static Payment Create(Guid orderId,
+    Guid userId,
+    decimal amount,
+    PaymentMethod method)
   {
-    public static Payment Create(Guid orderId,
-      Guid userId,
-      decimal amount,
-      PaymentMethod method)
-    {
-      Guard.Against.Default(orderId);
-      Guard.Against.Default(userId);
-      Guard.Against.Negative(amount);
+    Guard.Against.Default(orderId);
+    Guard.Against.Default(userId);
+    Guard.Against.Negative(amount);
 
-      return new Payment
-      {
-        Id = Guid.NewGuid(),
-        OrderId = orderId,
-        UserId = userId,
-        Amount = amount,
-        Method = method
-      };
-    }
+    return new Payment
+    {
+      Id = Guid.NewGuid(),
+      OrderId = orderId,
+      UserId = userId,
+      Amount = amount,
+      Method = method
+    };
   }
 }

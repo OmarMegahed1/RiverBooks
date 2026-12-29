@@ -1,5 +1,4 @@
-﻿using System.Security.Claims;
-using Ardalis.Result;
+﻿using Ardalis.Result;
 using Ardalis.Result.AspNetCore;
 using FastEndpoints;
 using MediatR;
@@ -25,19 +24,20 @@ internal class GetPaymentById : Endpoint<GetPaymentByIdRequest, PaymentDto>
   public override async Task HandleAsync(GetPaymentByIdRequest request,
     CancellationToken ct)
   {
-    var emailAddress = User.FindFirstValue("EmailAddress")!;
+    var emailAddress = EndpointUser.GetEmailAddress(User);
 
     var command = new GetPaymentByIdCommand(emailAddress,
       request.Id);
 
     var result = await _mediator.Send(command, ct);
 
-    if (!result.IsSuccess)
+    if (result.IsSuccess)
+    {
+      await SendAsync(result.Value);
+    }
+    else
     {
       await SendResultAsync(result.ToMinimalApiResult());
-      return;
     }
-
-    await SendAsync(result.Value);
   }
 }

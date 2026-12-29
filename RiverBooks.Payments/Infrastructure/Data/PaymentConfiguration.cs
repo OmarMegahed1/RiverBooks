@@ -16,28 +16,24 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
       .Property(x => x.Amount)
       .IsRequired();
 
-    builder
-      .Property(x => x.Currency)
-      .HasConversion<string>()
-      .HasMaxLength(3)
-      .IsRequired();
-
-    builder
-      .Property(x => x.Method)
-      .HasConversion<string>()
-      .HasMaxLength(20)
-      .IsRequired();
-
-    builder
-      .Property(x => x.Status)
-      .HasConversion<string>()
-      .HasMaxLength(20)
-      .IsRequired();
+    ConfigureEnumProperty(builder.Property(x => x.Currency), 3);
+    ConfigureEnumProperty(builder.Property(x => x.Method), 20);
+    ConfigureEnumProperty(builder.Property(x => x.Status), 20);
 
     // Exactly one Payment per Order in v1; a concurrent race for the last seat
     // is rejected by the database and surfaced as Conflict by the use case.
     builder.HasIndex(x => x.OrderId)
       .IsUnique()
       .HasDatabaseName("IX_Payments_OrderId");
+  }
+
+  static void ConfigureEnumProperty<T>(PropertyBuilder<T> property,
+    int maxLength)
+    where T : struct, Enum
+  {
+    property
+      .HasConversion<string>()
+      .HasMaxLength(maxLength)
+      .IsRequired();
   }
 }
