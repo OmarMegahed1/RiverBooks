@@ -56,7 +56,7 @@ internal class CreatePaymentHandler :
 
     if (await _paymentRepository.GetByOrderIdAsync(command.OrderId) is not null)
     {
-      return Result.Conflict("Order already has a payment.");
+      return Result.Conflict(Constants.ORDER_ALREADY_HAS_A_PAYMENT);
     }
 
     if (command.Amount != order.Total)
@@ -92,7 +92,7 @@ internal class CreatePaymentHandler :
       // The persistence layer lost a race on the unique index over
       // OrderId: another request created the Payment for this Order
       // in between our check and our save.
-      return Result.Conflict("Order already has a payment.");
+      return Result.Conflict(Constants.ORDER_ALREADY_HAS_A_PAYMENT);
     }
 
     return Result.Success(payment.ToDto());
