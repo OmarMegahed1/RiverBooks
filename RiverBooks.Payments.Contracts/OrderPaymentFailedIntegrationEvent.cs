@@ -1,7 +1,5 @@
-﻿using MediatR;
-
-namespace RiverBooks.Payments.Contracts;
+﻿namespace RiverBooks.Payments.Contracts;
 
 public record OrderPaymentFailedIntegrationEvent(
   Guid PaymentId,
-  Guid OrderId) : INotification;
+  Guid OrderId) : OrderPaymentIntegrationEvent(PaymentId, OrderId);
