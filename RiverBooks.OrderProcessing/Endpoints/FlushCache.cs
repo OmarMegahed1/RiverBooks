@@ -12,18 +12,16 @@ internal class FlushCache : EndpointWithoutRequest
   private readonly IDatabase _db;
   private readonly ILogger<FlushCache> _logger;
 
-  public FlushCache(ILogger<FlushCache> logger)
+  public FlushCache(IDatabase db, ILogger<FlushCache> logger)
   {
-    // TODO: use DI
-    var redis = ConnectionMultiplexer.Connect("localhost"); // TODO: Get server from config
-    _db = redis.GetDatabase();
+    _db = db;
     _logger = logger;
   }
 
   public override void Configure()
   {
     Post("/flushcache");
-    AllowAnonymous();
+    Roles("Staff");
   }
 
   public override async Task HandleAsync(

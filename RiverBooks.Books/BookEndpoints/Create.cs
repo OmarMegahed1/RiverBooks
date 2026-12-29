@@ -12,7 +12,7 @@ internal class Create(IBookService bookService) :
   public override void Configure()
   {
     Post("/books");
-    AllowAnonymous();
+    Roles("Staff");
   }
 
   public override async Task HandleAsync(CreateBookRequest request,

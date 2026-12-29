@@ -10,7 +10,7 @@ internal class UpdatePrice(IBookService bookService) :
   public override void Configure()
   {
     Post("/books/{Id}/pricehistory");
-    AllowAnonymous();
+    Roles("Staff");
   }
 
   public override async Task HandleAsync(UpdateBookPriceRequest request,

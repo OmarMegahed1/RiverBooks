@@ -10,7 +10,7 @@ internal class Delete(IBookService bookService) :
   public override void Configure()
   {
     Delete("/books/{Id}");
-    AllowAnonymous();
+    Roles("Staff");
   }
 
   public override async Task HandleAsync(DeleteBookRequest request,

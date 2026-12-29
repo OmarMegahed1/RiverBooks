@@ -49,7 +49,21 @@ builder.Services.AddValidatorsFromAssemblyContaining<CreatePaymentCommandValidat
 // Add MediatR Domain Event Dispatcher
 builder.Services.AddScoped<IDomainEventDispatcher, MediatRDomainEventDispatcher>();
 
+var corsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+  ?? ["http://localhost:5173"];
+builder.Services.AddCors(options =>
+{
+  options.AddPolicy("RiverBooksSpa", policy =>
+  {
+    policy.WithOrigins(corsOrigins)
+      .AllowAnyHeader()
+      .AllowAnyMethod();
+  });
+});
+
 var app = builder.Build();
+
+app.UseCors("RiverBooksSpa");
 
 app.UseAuthentication()
   .UseAuthorization();
