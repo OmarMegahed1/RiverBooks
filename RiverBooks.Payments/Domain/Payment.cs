@@ -48,4 +48,34 @@ internal class Payment
       Method = method
     };
   }
+
+  /// <summary>
+  /// Moves a Pending Payment to Paid. The transition is only allowed from
+  /// Pending; the Order moves to Confirmed through the
+  /// <see cref="OrderPaymentConfirmedIntegrationEvent"/> published after
+  /// the Payment is saved.
+  /// </summary>
+  public void Confirm()
+  {
+    if (Status != PaymentStatus.Pending)
+    {
+      throw new InvalidOperationException($"Cannot confirm a Payment with status {Status}.");
+    }
+
+    Status = PaymentStatus.Paid;
+  }
+
+  /// <summary>
+  /// Moves a Pending Payment to Failed. Only Pending Payments can fail;
+  /// Paid and Failed are final.
+  /// </summary>
+  public void Fail()
+  {
+    if (Status != PaymentStatus.Pending)
+    {
+      throw new InvalidOperationException($"Cannot fail a Payment with status {Status}.");
+    }
+
+    Status = PaymentStatus.Failed;
+  }
 }

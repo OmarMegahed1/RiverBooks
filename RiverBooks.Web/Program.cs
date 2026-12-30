@@ -11,6 +11,7 @@ using RiverBooks.SharedKernel;
 using RiverBooks.Users;
 using RiverBooks.Users.UseCases.Cart.AddItem;
 using RiverBooks.Payments.UseCases.CreatePayment;
+using RiverBooks.Payments.UseCases.ConfirmPayment;
 using Serilog;
 
 var logger = Log.Logger = new LoggerConfiguration()
@@ -46,6 +47,7 @@ builder.Services.AddMediatRLoggingBehavior();
 builder.Services.AddMediatRFluentValidationBehavior();
 builder.Services.AddValidatorsFromAssemblyContaining<AddItemToCartCommandValidator>();
 builder.Services.AddValidatorsFromAssemblyContaining<CreatePaymentCommandValidator>();
+builder.Services.AddValidatorsFromAssemblyContaining<ConfirmPaymentCommandValidator>();
 // Add MediatR Domain Event Dispatcher
 builder.Services.AddScoped<IDomainEventDispatcher, MediatRDomainEventDispatcher>();
 
