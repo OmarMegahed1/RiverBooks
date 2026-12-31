@@ -126,6 +126,21 @@ public class ConfirmPaymentHandlerTests
   }
 
   [Fact]
+  public async Task DoesNotPublishIntegrationEventWhenSavingFailsAsync()
+  {
+    var payment = CreatePendingPayment();
+    var fixture = await BuildAsync(user: TestData.DefaultUser, existingPayment: payment);
+    fixture.Repository.ThrowOnNextSaveChangesException = new InvalidOperationException("db unavailable");
+
+    var act = () => fixture.Handler.Handle(
+      new ConfirmPaymentCommand(TestData.UserEmail, payment.Id),
+      CancellationToken.None);
+
+    await act.Should().ThrowAsync<InvalidOperationException>();
+    fixture.Mediator.PublishedNotifications.Should().BeEmpty();
+  }
+
+  [Fact]
   public async Task ReturnsNotFoundWhenPaymentDoesNotExistAsync()
   {
     var fixture = await BuildAsync(user: TestData.DefaultUser);
