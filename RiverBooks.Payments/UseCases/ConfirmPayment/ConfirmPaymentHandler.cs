@@ -55,7 +55,8 @@ internal class ConfirmPaymentHandler :
       return Result.Error(Constants.PROVIDER_COULD_NOT_CONFIRM);
     }
 
-    if (providerResult.Value)
+    var confirmed = providerResult.Value;
+    if (confirmed)
     {
       payment.Confirm();
     }
@@ -68,16 +69,9 @@ internal class ConfirmPaymentHandler :
 
     // Publish after saving, so a listener (e.g. OrderProcessing moving the
     // Order to Confirmed) sees a persisted Payment.
-    if (providerResult.Value)
-    {
-      await _mediator.Publish(
-        new OrderPaymentConfirmedIntegrationEvent(payment.Id, payment.OrderId));
-    }
-    else
-    {
-      await _mediator.Publish(
-        new OrderPaymentFailedIntegrationEvent(payment.Id, payment.OrderId));
-    }
+    await _mediator.Publish(confirmed
+      ? new OrderPaymentConfirmedIntegrationEvent(payment.Id, payment.OrderId)
+      : new OrderPaymentFailedIntegrationEvent(payment.Id, payment.OrderId));
 
     return Result.Success(payment.ToDto());
   }

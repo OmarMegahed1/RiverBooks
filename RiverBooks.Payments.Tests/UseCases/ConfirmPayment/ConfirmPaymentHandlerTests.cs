@@ -217,4 +217,25 @@ public class ConfirmPaymentHandlerTests
     getResult.IsSuccess.Should().BeTrue();
     getResult.Value.Status.Should().Be(PaymentStatus.Paid);
   }
+
+  [Fact]
+  public async Task FailedPaymentIsVisibleThroughGetPaymentByIdAsync()
+  {
+    var payment = CreatePendingPayment();
+    var fixture = await BuildAsync(user: TestData.DefaultUser, existingPayment: payment);
+    fixture.Provider.ConfirmResult = false;
+
+    var result = await fixture.Handler.Handle(
+      new ConfirmPaymentCommand(TestData.UserEmail, payment.Id),
+      CancellationToken.None);
+    result.IsSuccess.Should().BeTrue();
+
+    var getHandler = new GetPaymentHandler(fixture.Mediator, fixture.Repository);
+    var getResult = await getHandler.Handle(
+      new GetPaymentByIdCommand(TestData.UserEmail, payment.Id),
+      CancellationToken.None);
+
+    getResult.IsSuccess.Should().BeTrue();
+    getResult.Value.Status.Should().Be(PaymentStatus.Failed);
+  }
 }
