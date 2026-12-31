@@ -11,10 +11,9 @@ internal class RedisOrderAddressCache : IOrderAddressCache
   private readonly IDatabase _db;
   private readonly ILogger<RedisOrderAddressCache> _logger;
 
-  public RedisOrderAddressCache(ILogger<RedisOrderAddressCache> logger)
+  public RedisOrderAddressCache(IDatabase db, ILogger<RedisOrderAddressCache> logger)
   {
-    var redis = ConnectionMultiplexer.Connect("localhost"); // TODO: Get server from config
-    _db = redis.GetDatabase();
+    _db = db;
     _logger = logger;
   }
 

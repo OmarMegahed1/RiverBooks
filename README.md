@@ -4,6 +4,8 @@ RiverBooks is a **modular monolith** e-commerce API built with **.NET 8**. It de
 
 The sample supports browsing books, user registration/login, shopping cart, checkout, order history, email outbox, and sales reporting.
 
+A **React + Vite** SPA lives in [`riverbooks-web/`](riverbooks-web/README.md) — run the API first, then `npm run dev` in that folder (http://localhost:5173).
+
 ---
 
 ## Table of contents

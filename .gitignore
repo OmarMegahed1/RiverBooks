@@ -52,3 +52,7 @@ appsettings.*.local.json
 secrets.json
 .env
 .env.*
+
+## Node / frontend
+riverbooks-web/node_modules/
+riverbooks-web/dist/

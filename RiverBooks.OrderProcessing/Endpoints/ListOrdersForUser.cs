@@ -35,14 +35,7 @@ internal class ListOrdersForUser : EndpointWithoutRequest<ListOrdersForUserRespo
     }
 
     var response = new ListOrdersForUserResponse();
-    response.Orders = result.Value.Select(o => new OrderSummary
-    {
-      DateCreated = o.DateCreated,
-      DateShipped = o.DateShipped,
-      Total = o.Total,
-      UserId = o.UserId,
-      OrderId = o.OrderId
-    }).ToList();
+    response.Orders = result.Value;
     await SendAsync(response);
   }
 }

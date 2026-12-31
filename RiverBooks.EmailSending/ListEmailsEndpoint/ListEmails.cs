@@ -22,7 +22,7 @@ internal class ListEmails : EndpointWithoutRequest<ListEmailsResponse>
   public override void Configure()
   {
     Get("/emails");
-    AllowAnonymous();
+    Roles("Staff");
   }
 
   public override async Task HandleAsync(

@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using OrderProcessing.Contracts;
 using RiverBooks.OrderProcessing.Domain;
 
 namespace RiverBooks.OrderProcessing.Infrastructure.Data;
@@ -11,6 +12,13 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
     builder
       .Property(x => x.Id)
       .ValueGeneratedNever();
+
+    builder
+      .Property(x => x.Status)
+      .HasConversion<string>()
+      .HasMaxLength(20)
+      .IsRequired()
+      .HasDefaultValue(OrderStatus.Pending);
 
     builder.ComplexProperty(o => o.ShippingAddress, address =>
     {

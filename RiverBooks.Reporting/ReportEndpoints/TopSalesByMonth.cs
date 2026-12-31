@@ -27,7 +27,7 @@ internal class TopSalesByMonth :
   public override void Configure()
   {
     Get("/topsales");
-    AllowAnonymous(); // TODO: lock down
+    Roles("Staff");
   }
 
   public override async Task HandleAsync(

@@ -38,9 +38,25 @@ internal class Login : Endpoint<UserLoginRequest>
     }
 
     var jwtSecret = Config["Auth:JwtSecret"]!;
-    var token = JWTBearer.CreateToken(jwtSecret,
-      p => p["EmailAddress"] = user.Email!);
-    await SendAsync(token);
+    var staffEmails = Config.GetSection("Auth:StaffEmails")
+      .GetChildren()
+      .Select(c => c.Value)
+      .Where(v => !string.IsNullOrWhiteSpace(v))
+      .Cast<string>()
+      .ToArray();
+    var isStaff = staffEmails.Contains(user.Email!, StringComparer.OrdinalIgnoreCase);
+
+    var token = JWTBearer.CreateToken(jwtSecret, p =>
+    {
+      p["EmailAddress"] = user.Email!;
+      if (isStaff)
+      {
+        // FastEndpoints JWT auth expects the short "role" claim, not ClaimTypes.Role
+        p["role"] = "Staff";
+      }
+    });
+
+    await SendAsync(new LoginResponse(token, user.Email!, isStaff), cancellation: ct);
   }
 
 }

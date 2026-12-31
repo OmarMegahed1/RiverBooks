@@ -1,4 +1,6 @@
-﻿namespace RiverBooks.OrderProcessing.Endpoints;
+﻿using OrderProcessing.Contracts;
+
+namespace RiverBooks.OrderProcessing.Endpoints;
 
 public class OrderSummary
 {
@@ -7,4 +9,5 @@ public class OrderSummary
   public DateTimeOffset DateCreated { get; set; }
   public DateTimeOffset? DateShipped { get; set; }
   public decimal Total { get; set; }
+  public OrderStatus Status { get; set; }
 }

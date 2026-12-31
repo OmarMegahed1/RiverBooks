@@ -37,7 +37,8 @@ internal class ListOrdersForUserQueryHandler :
       DateCreated = o.DateCreated,
       OrderId = o.Id,
       UserId = o.UserId,
-      Total = o.OrderItems.Sum(oi => oi.UnitPrice * oi.Quantity)
+      Total = o.Total,
+      Status = o.Status
     })
       .ToList();
 
