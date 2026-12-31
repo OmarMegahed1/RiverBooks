@@ -48,6 +48,22 @@ public class GetPaymentByIdEndpointTests
   }
 
   [Fact]
+  public async Task ReturnsTheUpdatedPaymentStatusAsync()
+  {
+    var paid = Payment with { Status = PaymentStatus.Paid };
+    var (endpoint, httpContext, stream) = BuildEndpoint(Result.Success(paid));
+
+    await endpoint.HandleAsync(new GetPaymentByIdRequest(paid.PaymentId), CancellationToken.None);
+
+    stream.Position = 0;
+    var body = await new StreamReader(stream).ReadToEndAsync();
+    var response = JsonSerializer.Deserialize<PaymentDto>(
+      body, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+    response.Should().NotBeNull();
+    response!.Status.Should().Be(PaymentStatus.Paid);
+  }
+
+  [Fact]
   public async Task Returns404WhenPaymentDoesNotExistAsync()
   {
     var (endpoint, httpContext, _) = BuildEndpoint(Result.NotFound());
