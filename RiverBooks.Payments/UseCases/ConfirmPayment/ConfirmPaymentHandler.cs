@@ -1,4 +1,4 @@
-using Ardalis.Result;
+﻿using Ardalis.Result;
 using MediatR;
 using RiverBooks.Payments.Contracts;
 using RiverBooks.Payments.Domain;
@@ -48,28 +48,33 @@ internal class ConfirmPaymentHandler :
         : Constants.PAYMENT_ALREADY_FINALIZED);
     }
 
-    var providerResult = await _paymentProvider.ConfirmPaymentAsync(payment.Id, cancellationToken);
+    var providerResult = await _paymentProvider.ConfirmPaymentAsync(
+      payment.ToCreatePaymentDetails(),
+      cancellationToken);
     if (!providerResult.IsSuccess)
     {
       // No reliable outcome from the provider: the Payment stays Pending.
       return Result.Error(Constants.PROVIDER_COULD_NOT_CONFIRM);
     }
 
-    var confirmed = providerResult.Value;
-    if (confirmed)
+    switch (providerResult.Value)
     {
-      payment.Confirm();
-    }
-    else
-    {
-      payment.Fail();
+      case PaymentConfirmation.Confirmed:
+        payment.Confirm();
+        break;
+      case PaymentConfirmation.Declined:
+        payment.Fail();
+        break;
+      case PaymentConfirmation.Pending:
+        // The provider has not decided yet: the Payment stays Pending.
+        return Result.Error(Constants.PROVIDER_COULD_NOT_CONFIRM);
     }
 
     await _paymentRepository.SaveChangesAsync();
 
     // Publish after saving, so a listener (e.g. OrderProcessing moving the
     // Order to Confirmed) sees a persisted Payment.
-    await _mediator.Publish(confirmed
+    await _mediator.Publish(payment.Status == PaymentStatus.Paid
       ? new OrderPaymentConfirmedIntegrationEvent(payment.Id, payment.OrderId)
       : new OrderPaymentFailedIntegrationEvent(payment.Id, payment.OrderId));
 

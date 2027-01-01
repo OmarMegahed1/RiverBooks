@@ -30,6 +30,15 @@ internal class Payment
       DateCreated);
   }
 
+  /// <summary>
+  /// The shared payment details passed to the payment provider for
+  /// creation and for confirmation.
+  /// </summary>
+  internal CreatePaymentDetails ToCreatePaymentDetails()
+  {
+    return new CreatePaymentDetails(Id, OrderId, Amount, Currency, Method);
+  }
+
   internal static Payment Create(Guid orderId,
     Guid userId,
     decimal amount,

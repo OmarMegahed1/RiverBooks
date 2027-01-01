@@ -1,4 +1,5 @@
 ﻿using Ardalis.Result;
+using RiverBooks.Payments.Contracts;
 
 namespace RiverBooks.Payments.Interfaces;
 
@@ -7,15 +8,16 @@ namespace RiverBooks.Payments.Interfaces;
 /// </summary>
 public interface IPaymentProvider
 {
-  Task<Result<Guid>> CreatePaymentAsync(Guid paymentId,
+  Task<Result<Guid>> CreatePaymentAsync(CreatePaymentDetails details,
     CancellationToken cancellationToken = default);
 
   /// <summary>
-  /// Asks the provider to confirm a Payment. The outcome is supplied by the
-  /// provider only: <see langword="true"/> means the provider confirmed the
-  /// Payment, <see langword="false"/> means the provider declined it, and
-  /// an error result means no reliable answer was received.
+  /// Asks the provider to confirm a Payment for the given details. The outcome is
+  /// supplied by the provider only: <see cref="PaymentConfirmation.Confirmed"/>
+  /// means the provider confirmed the Payment, <see cref="PaymentConfirmation.Declined"/>
+  /// means the provider declined it, and <see cref="PaymentConfirmation.Pending"/>
+  /// or an error result means no reliable answer was received.
   /// </summary>
-  Task<Result<bool>> ConfirmPaymentAsync(Guid paymentId,
+  Task<Result<PaymentConfirmation>> ConfirmPaymentAsync(CreatePaymentDetails details,
     CancellationToken cancellationToken = default);
 }

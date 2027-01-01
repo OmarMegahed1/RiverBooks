@@ -75,7 +75,8 @@ internal class CreatePaymentHandler :
       command.Method);
 
     // Ask the provider to initiate the payment before persisting ours.
-    var providerResult = await _paymentProvider.CreatePaymentAsync(payment.Id,
+    var providerResult = await _paymentProvider.CreatePaymentAsync(
+      payment.ToCreatePaymentDetails(),
       cancellationToken);
     if (!providerResult.IsSuccess)
     {

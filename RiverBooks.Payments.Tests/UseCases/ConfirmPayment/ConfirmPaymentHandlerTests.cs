@@ -1,4 +1,4 @@
-using Ardalis.Result;
+﻿using Ardalis.Result;
 using FluentAssertions;
 using RiverBooks.Payments.Contracts;
 using RiverBooks.Payments.Domain;
@@ -85,7 +85,7 @@ public class ConfirmPaymentHandlerTests
   {
     var payment = CreatePendingPayment();
     var fixture = await BuildAsync(user: TestData.DefaultUser, existingPayment: payment);
-    fixture.Provider.ConfirmResult = false;
+    fixture.Provider.ConfirmOutcome = PaymentConfirmation.Declined;
 
     var result = await fixture.Handler.Handle(
       new ConfirmPaymentCommand(TestData.UserEmail, payment.Id),
@@ -113,6 +113,24 @@ public class ConfirmPaymentHandlerTests
     var payment = CreatePendingPayment();
     var fixture = await BuildAsync(user: TestData.DefaultUser, existingPayment: payment);
     fixture.Provider.ConfirmError = true;
+
+    var result = await fixture.Handler.Handle(
+      new ConfirmPaymentCommand(TestData.UserEmail, payment.Id),
+      CancellationToken.None);
+
+    result.IsSuccess.Should().BeFalse();
+    result.Status.Should().Be(ResultStatus.Error);
+    (await fixture.Repository.GetByIdAsync(payment.Id))!.Status
+      .Should().Be(PaymentStatus.Pending);
+    fixture.Mediator.PublishedNotifications.Should().BeEmpty();
+  }
+
+  [Fact]
+  public async Task LeavesPaymentPendingAndReturnsErrorWhenProviderReportsPendingAsync()
+  {
+    var payment = CreatePendingPayment();
+    var fixture = await BuildAsync(user: TestData.DefaultUser, existingPayment: payment);
+    fixture.Provider.ConfirmOutcome = PaymentConfirmation.Pending;
 
     var result = await fixture.Handler.Handle(
       new ConfirmPaymentCommand(TestData.UserEmail, payment.Id),
@@ -238,7 +256,7 @@ public class ConfirmPaymentHandlerTests
   {
     var payment = CreatePendingPayment();
     var fixture = await BuildAsync(user: TestData.DefaultUser, existingPayment: payment);
-    fixture.Provider.ConfirmResult = false;
+    fixture.Provider.ConfirmOutcome = PaymentConfirmation.Declined;
 
     var result = await fixture.Handler.Handle(
       new ConfirmPaymentCommand(TestData.UserEmail, payment.Id),
