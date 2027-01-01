@@ -175,6 +175,66 @@ public class PaymobHttpPaymentProviderTests
     var result = await provider.CreatePaymentAsync(details);
 
     result.IsSuccess.Should().BeFalse();
+    result.Errors.Should().ContainSingle().Which.Should().Be(
+      "Paymob rejected the payment (400).");
+  }
+
+  [Fact]
+  public async Task CreatePaymentAsyncReturnsErrorWhenTheAmountHasMoreThanTwoDecimalPlacesAsync()
+  {
+    var handler = new StubHttpMessageHandler();
+    var provider = BuildProvider(handler);
+    var details = new CreatePaymentDetails(
+      Guid.NewGuid(),
+      Guid.NewGuid(),
+      10.005m,
+      Currency.EGP,
+      PaymentMethod.Card);
+
+    var result = await provider.CreatePaymentAsync(details);
+
+    result.IsSuccess.Should().BeFalse();
+    result.Errors.Should().ContainSingle().Which.Should().Be(
+      "Amount has more than two decimal places.");
+    handler.Requests.Count.Should().Be(0);
+  }
+
+  [Fact]
+  public async Task ConfirmPaymentAsyncReturnsErrorWhenTheAmountHasMoreThanTwoDecimalPlacesAsync()
+  {
+    var handler = new StubHttpMessageHandler();
+    var provider = BuildProvider(handler);
+    var details = new CreatePaymentDetails(
+      Guid.NewGuid(),
+      Guid.NewGuid(),
+      10.005m,
+      Currency.EGP,
+      PaymentMethod.Card);
+
+    var result = await provider.ConfirmPaymentAsync(details);
+
+    result.IsSuccess.Should().BeFalse();
+    result.Errors.Should().ContainSingle().Which.Should().Be(
+      "Amount has more than two decimal places.");
+    handler.Requests.Count.Should().Be(0);
+  }
+
+  [Fact]
+  public async Task CreatePaymentAsyncReturnsErrorWhenTheIntentionResponseIsMissingIdAsync()
+  {
+    var handler = new StubHttpMessageHandler();
+    handler.Enqueue(() => new HttpResponseMessage(HttpStatusCode.Created)
+    {
+      Content = new StringContent("{\"status\":\"intended\"}")
+    });
+    var provider = BuildProvider(handler);
+    var details = BuildDetails();
+
+    var result = await provider.CreatePaymentAsync(details);
+
+    result.IsSuccess.Should().BeFalse();
+    result.Errors.Should().ContainSingle().Which.Should().Be(
+      "Paymob intention response is invalid.");
   }
 
   [Fact]
@@ -204,7 +264,7 @@ public class PaymobHttpPaymentProviderTests
   }
 
   [Fact]
-  public async Task ConfirmPaymentAsyncReturnsDeclinedWhenTheTransactionFailedAsync()
+  public async Task ConfirmPaymentAsyncReturnsPendingWhenTheTransactionOutcomeIsUnknownAsync()
   {
     var handler = new StubHttpMessageHandler();
     EnqueueAuthToken(handler);
@@ -215,7 +275,7 @@ public class PaymobHttpPaymentProviderTests
     var result = await provider.ConfirmPaymentAsync(details);
 
     result.IsSuccess.Should().BeTrue();
-    result.Value.Should().Be(PaymentConfirmation.Declined);
+    result.Value.Should().Be(PaymentConfirmation.Pending);
   }
 
   [Fact]

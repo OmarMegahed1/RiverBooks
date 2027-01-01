@@ -29,6 +29,11 @@ internal class PaymobHttpPaymentProvider : IPaymentProvider
   public async Task<Result<Guid>> CreatePaymentAsync(CreatePaymentDetails details,
     CancellationToken cancellationToken = default)
   {
+    if (!TryAmountInCents(details.Amount, out var amountCents))
+    {
+      return Result<Guid>.Error("Amount has more than two decimal places.");
+    }
+
     var integrationId = _settings.IntegrationIds.IntegrationIdFor(details.Method);
 
     // Create Intention: POST {BaseUrl}/v1/intention/ with the secret key
@@ -40,36 +45,26 @@ internal class PaymobHttpPaymentProvider : IPaymentProvider
     request.Content = new StringContent(
       JsonSerializer.Serialize(new
       {
-        amount = AmountInCents(details.Amount),
+        amount = amountCents,
         currency = details.Currency.ToString(),
         payment_methods = new[] { integrationId },
         special_reference = details.PaymentId.ToString()
       }), Encoding.UTF8, "application/json");
 
-    using var response = await _httpClient.SendAsync(request, cancellationToken);
-    if (!response.IsSuccessStatusCode)
+    var parseResult = await SendAndParseJsonAsync(
+      request,
+      cancellationToken,
+      statusCode => $"Paymob rejected the payment ({statusCode}).",
+      "Paymob intention response is invalid.");
+    if (!parseResult.IsSuccess)
     {
-      return Result<Guid>.Error(
-        $"Paymob rejected the payment ({(int)response.StatusCode}).");
+      return Result<Guid>.Error(parseResult.Errors.First());
     }
 
-    var body = await response.Content.ReadAsStringAsync(cancellationToken);
-    JsonDocument document;
-    try
-    {
-      document = JsonDocument.Parse(body);
-    }
-    catch (JsonException)
+    using var document = parseResult.Value;
+    if (!document.RootElement.TryGetProperty("id", out _))
     {
       return Result<Guid>.Error("Paymob intention response is invalid.");
-    }
-
-    using (document)
-    {
-      if (!document.RootElement.TryGetProperty("id", out _))
-      {
-        return Result<Guid>.Error("Paymob intention response is invalid.");
-      }
     }
 
     // The created Payment is identified by its local id; the Paymob
@@ -80,6 +75,11 @@ internal class PaymobHttpPaymentProvider : IPaymentProvider
   public async Task<Result<PaymentConfirmation>> ConfirmPaymentAsync(CreatePaymentDetails details,
     CancellationToken cancellationToken = default)
   {
+    if (!TryAmountInCents(details.Amount, out var expectedAmountCents))
+    {
+      return Result<PaymentConfirmation>.Error("Amount has more than two decimal places.");
+    }
+
     // The Transaction Inquiry is authenticated with a bearer token
     // obtained from the API key.
     string? authToken;
@@ -109,61 +109,82 @@ internal class PaymobHttpPaymentProvider : IPaymentProvider
       Encoding.UTF8,
       "application/json");
 
+    var parseResult = await SendAndParseJsonAsync(
+      request,
+      cancellationToken,
+      statusCode => $"Paymob rejected the transaction inquiry ({statusCode}).",
+      "Paymob transaction inquiry response is not valid JSON.");
+    if (!parseResult.IsSuccess)
+    {
+      return Result<PaymentConfirmation>.Error(parseResult.Errors.First());
+    }
+
+    using var document = parseResult.Value;
+    var root = document.RootElement;
+
+    // The transaction must match the Payment being confirmed: the
+    // amount and currency are required, and must be equal.
+    if (!root.TryGetProperty("amount_cents", out var amountElement)
+      || amountElement.ValueKind != JsonValueKind.Number
+      || !amountElement.TryGetInt64(out var transactionAmountCents)
+      || transactionAmountCents != expectedAmountCents)
+    {
+      return Result<PaymentConfirmation>.Error(
+        "The Paymob transaction amount does not match the Payment amount.");
+    }
+
+    if (!root.TryGetProperty("currency", out var currencyElement)
+      || currencyElement.ValueKind != JsonValueKind.String
+      || currencyElement.GetString() != details.Currency.ToString())
+    {
+      return Result<PaymentConfirmation>.Error(
+        "The Paymob transaction currency does not match the Payment currency.");
+    }
+
+    if (root.TryGetProperty("pending", out var pendingElement)
+      && pendingElement.ValueKind == JsonValueKind.True)
+    {
+      return Result.Success<PaymentConfirmation>(PaymentConfirmation.Pending);
+    }
+
+    if (root.TryGetProperty("success", out var successElement)
+      && successElement.ValueKind == JsonValueKind.True)
+    {
+      return Result.Success<PaymentConfirmation>(PaymentConfirmation.Confirmed);
+    }
+
+    // The transaction is neither pending nor successful: the outcome
+    // is unknown (the Paymob Transaction Inquiry does not expose a
+    // decline signal). Report Pending: Declined is final and would
+    // prevent a later successful confirmation (e.g. a retry) of the
+    // same Payment.
+    return Result.Success<PaymentConfirmation>(PaymentConfirmation.Pending);
+  }
+
+  /// <summary>
+  /// Sends the request and parses the response body as JSON. Returns an
+  /// error when the HTTP call fails or the body is not valid JSON.
+  /// </summary>
+  private async Task<Result<JsonDocument>> SendAndParseJsonAsync(
+    HttpRequestMessage request,
+    CancellationToken cancellationToken,
+    Func<int, string> httpErrorMessage,
+    string jsonParseErrorMessage)
+  {
     using var response = await _httpClient.SendAsync(request, cancellationToken);
     if (!response.IsSuccessStatusCode)
     {
-      return Result<PaymentConfirmation>.Error(
-        $"Paymob rejected the transaction inquiry ({(int)response.StatusCode}).");
+      return Result<JsonDocument>.Error(httpErrorMessage((int)response.StatusCode));
     }
 
-    var transactionBody = await response.Content.ReadAsStringAsync(cancellationToken);
-    JsonDocument document;
+    var body = await response.Content.ReadAsStringAsync(cancellationToken);
     try
     {
-      document = JsonDocument.Parse(transactionBody);
+      return Result.Success(JsonDocument.Parse(body));
     }
     catch (JsonException)
     {
-      return Result<PaymentConfirmation>.Error(
-        "Paymob transaction inquiry response is not valid JSON.");
-    }
-
-    using (document)
-    {
-      var root = document.RootElement;
-
-      // The transaction must match the Payment being confirmed: the
-      // amount and currency are required, and must be equal.
-      if (!root.TryGetProperty("amount_cents", out var amountElement)
-        || amountElement.ValueKind != JsonValueKind.Number
-        || !amountElement.TryGetInt64(out var amountCents)
-        || amountCents != AmountInCents(details.Amount))
-      {
-        return Result<PaymentConfirmation>.Error(
-          "The Paymob transaction amount does not match the Payment amount.");
-      }
-
-      if (!root.TryGetProperty("currency", out var currencyElement)
-        || currencyElement.ValueKind != JsonValueKind.String
-        || currencyElement.GetString() != details.Currency.ToString())
-      {
-        return Result<PaymentConfirmation>.Error(
-          "The Paymob transaction currency does not match the Payment currency.");
-      }
-
-      if (root.TryGetProperty("pending", out var pendingElement)
-        && pendingElement.ValueKind == JsonValueKind.True)
-      {
-        return Result.Success<PaymentConfirmation>(PaymentConfirmation.Pending);
-      }
-
-      if (root.TryGetProperty("success", out var successElement)
-        && successElement.ValueKind == JsonValueKind.True)
-      {
-        return Result.Success<PaymentConfirmation>(PaymentConfirmation.Confirmed);
-      }
-
-      return Result.Success<PaymentConfirmation>(PaymentConfirmation.Declined);
+      return Result<JsonDocument>.Error(jsonParseErrorMessage);
     }
   }
 
@@ -176,14 +197,17 @@ internal class PaymobHttpPaymentProvider : IPaymentProvider
       Encoding.UTF8,
       "application/json");
 
-    using var response = await _httpClient.SendAsync(request, cancellationToken);
-    if (!response.IsSuccessStatusCode)
+    var parseResult = await SendAndParseJsonAsync(
+      request,
+      cancellationToken,
+      _ => "Paymob auth token request failed.",
+      "Paymob auth token response is not valid JSON.");
+    if (!parseResult.IsSuccess)
     {
       return null;
     }
 
-    var body = await response.Content.ReadAsStringAsync(cancellationToken);
-    using var document = JsonDocument.Parse(body);
+    using var document = parseResult.Value;
     if (document.RootElement.TryGetProperty("token", out var token)
       && token.ValueKind == JsonValueKind.String)
     {
@@ -193,8 +217,19 @@ internal class PaymobHttpPaymentProvider : IPaymentProvider
     return null;
   }
 
-  private static long AmountInCents(decimal amount)
+  /// <summary>
+  /// Converts an amount to cents, rejecting amounts with more than
+  /// two decimal places (they cannot be represented exactly).
+  /// </summary>
+  private static bool TryAmountInCents(decimal amount, out long cents)
   {
-    return (long)(amount * 100);
+    var scaled = amount * 100m;
+    if (scaled != decimal.Truncate(scaled))
+    {
+      cents = 0;
+      return false;
+    }
+    cents = (long)scaled;
+    return true;
   }
 }

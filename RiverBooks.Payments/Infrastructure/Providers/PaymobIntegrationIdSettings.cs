@@ -34,6 +34,27 @@ public class PaymobIntegrationIdSettings
   }
 
   /// <summary>
+  /// Gets the name of the first missing integration ID, or null when
+  /// all are configured.
+  /// </summary>
+  public string? FindMissing()
+  {
+    if (Card <= 0)
+    {
+      return "IntegrationIds:Card";
+    }
+    if (VodafoneCash <= 0)
+    {
+      return "IntegrationIds:VodafoneCash";
+    }
+    if (Fawry <= 0)
+    {
+      return "IntegrationIds:Fawry";
+    }
+    return null;
+  }
+
+  /// <summary>
   /// Gets the integration ID configured for the payment method, or 0
   /// when the method has no configured ID.
   /// </summary>

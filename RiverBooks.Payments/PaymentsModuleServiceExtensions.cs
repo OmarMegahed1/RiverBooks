@@ -111,18 +111,11 @@ public static class PaymentsModuleServiceExtensions
       missingSetting = "ApiKey";
       return false;
     }
-    foreach (var (name, id) in new[]
+    var missingIntegrationId = settings.IntegrationIds.FindMissing();
+    if (missingIntegrationId is not null)
     {
-      ("IntegrationIds:Card", settings.IntegrationIds.Card),
-      ("IntegrationIds:VodafoneCash", settings.IntegrationIds.VodafoneCash),
-      ("IntegrationIds:Fawry", settings.IntegrationIds.Fawry)
-    })
-    {
-      if (id <= 0)
-      {
-        missingSetting = name;
-        return false;
-      }
+      missingSetting = missingIntegrationId;
+      return false;
     }
     return true;
   }
