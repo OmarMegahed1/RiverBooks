@@ -43,6 +43,20 @@ public class PaymobHttpPaymentProviderTests
     }
   }
 
+  /// <summary>
+  /// Stub <see cref="HttpMessageHandler"/> that throws when a
+  /// request is sent.
+  /// </summary>
+  private sealed class ThrowingHttpMessageHandler : HttpMessageHandler
+  {
+    protected override Task<HttpResponseMessage> SendAsync(
+      HttpRequestMessage request,
+      CancellationToken cancellationToken)
+    {
+      throw new HttpRequestException("connection refused");
+    }
+  }
+
   private static CreatePaymentDetails BuildDetails()
   {
     return new CreatePaymentDetails(
@@ -54,7 +68,7 @@ public class PaymobHttpPaymentProviderTests
   }
 
   private static PaymobHttpPaymentProvider BuildProvider(
-    StubHttpMessageHandler handler)
+    HttpMessageHandler handler)
   {
     var settings = new PaymobSettings
     {
@@ -91,10 +105,20 @@ public class PaymobHttpPaymentProviderTests
     bool pending,
     bool success,
     long amountCents = 4675,
-    string currency = "EGP")
+    string currency = "EGP",
+    bool isAuth = false,
+    bool isCapture = false,
+    bool isVoided = false,
+    bool isRefunded = false)
   {
     var json = "{\"id\":1,\"pending\":" + (pending ? "true" : "false")
       + ",\"success\":" + (success ? "true" : "false")
+      + ",\"is_auth\":" + (isAuth ? "true" : "false")
+      + ",\"is_capture\":" + (isCapture ? "true" : "false")
+      + ",\"is_void\":" + (isVoided ? "true" : "false")
+      + ",\"is_voided\":" + (isVoided ? "true" : "false")
+      + ",\"is_refund\":" + (isRefunded ? "true" : "false")
+      + ",\"is_refunded\":" + (isRefunded ? "true" : "false")
       + ",\"amount_cents\":" + amountCents
       + ",\"currency\":\"" + currency + "\"}";
     handler.Enqueue(() => new HttpResponseMessage(HttpStatusCode.OK)
@@ -242,7 +266,7 @@ public class PaymobHttpPaymentProviderTests
   {
     var handler = new StubHttpMessageHandler();
     EnqueueAuthToken(handler);
-    EnqueueTransaction(handler, pending: false, success: true);
+    EnqueueTransaction(handler, pending: false, success: true, isCapture: true);
     var provider = BuildProvider(handler);
     var details = BuildDetails();
 
@@ -291,6 +315,77 @@ public class PaymobHttpPaymentProviderTests
 
     result.IsSuccess.Should().BeTrue();
     result.Value.Should().Be(PaymentConfirmation.Pending);
+  }
+
+  [Fact]
+  public async Task ConfirmPaymentAsyncReturnsPendingWhenTheTransactionIsRefundedAsync()
+  {
+    var handler = new StubHttpMessageHandler();
+    EnqueueAuthToken(handler);
+    EnqueueTransaction(handler, pending: false, success: true, isRefunded: true);
+    var provider = BuildProvider(handler);
+    var details = BuildDetails();
+
+    var result = await provider.ConfirmPaymentAsync(details);
+
+    result.IsSuccess.Should().BeTrue();
+    result.Value.Should().Be(PaymentConfirmation.Pending);
+  }
+
+  [Fact]
+  public async Task ConfirmPaymentAsyncReturnsPendingWhenTheTransactionIsVoidedAsync()
+  {
+    var handler = new StubHttpMessageHandler();
+    EnqueueAuthToken(handler);
+    EnqueueTransaction(handler, pending: false, success: true, isVoided: true);
+    var provider = BuildProvider(handler);
+    var details = BuildDetails();
+
+    var result = await provider.ConfirmPaymentAsync(details);
+
+    result.IsSuccess.Should().BeTrue();
+    result.Value.Should().Be(PaymentConfirmation.Pending);
+  }
+
+  [Fact]
+  public async Task ConfirmPaymentAsyncReturnsPendingWhenTheTransactionIsAuthorizedButNotCapturedAsync()
+  {
+    var handler = new StubHttpMessageHandler();
+    EnqueueAuthToken(handler);
+    EnqueueTransaction(handler, pending: false, success: true, isAuth: true, isCapture: false);
+    var provider = BuildProvider(handler);
+    var details = BuildDetails();
+
+    var result = await provider.ConfirmPaymentAsync(details);
+
+    result.IsSuccess.Should().BeTrue();
+    result.Value.Should().Be(PaymentConfirmation.Pending);
+  }
+
+  [Fact]
+  public async Task ConfirmPaymentAsyncReturnsErrorWhenTheAuthTokenRequestCannotBeSentAsync()
+  {
+    var provider = BuildProvider(new ThrowingHttpMessageHandler());
+    var details = BuildDetails();
+
+    var result = await provider.ConfirmPaymentAsync(details);
+
+    result.IsSuccess.Should().BeFalse();
+    result.Errors.Should().ContainSingle().Which.Should().Be(
+      "Could not obtain a Paymob auth token.");
+  }
+
+  [Fact]
+  public async Task ConfirmPaymentAsyncPropagatesCancellationAsync()
+  {
+    var provider = BuildProvider(new StubHttpMessageHandler());
+    var details = BuildDetails();
+    using var cts = new CancellationTokenSource();
+    cts.Cancel();
+
+    var act = () => provider.ConfirmPaymentAsync(details, cts.Token);
+
+    await act.Should().ThrowAsync<OperationCanceledException>();
   }
 
   [Fact]

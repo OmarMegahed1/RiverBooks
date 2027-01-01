@@ -10,6 +10,10 @@ namespace RiverBooks.Payments.Infrastructure.Providers;
 /// Paymob HTTP-client implementation of <see cref="IPaymentProvider"/>.
 /// Settings (base URL, secret key, API key and integration IDs) come from
 /// configuration; no credentials are hard-coded.
+/// The Transaction Inquiry outcome is mapped conservatively: only a
+/// transaction that succeeded, was captured (is_capture), and was not
+/// voided or refunded is Confirmed; anything else is Pending, because
+/// Paymob's Transaction Inquiry exposes no decline signal.
 /// </summary>
 internal class PaymobHttpPaymentProvider : IPaymentProvider
 {
@@ -87,7 +91,7 @@ internal class PaymobHttpPaymentProvider : IPaymentProvider
     {
       authToken = await GetAuthTokenAsync(cancellationToken);
     }
-    catch (Exception)
+    catch (HttpRequestException)
     {
       return Result<PaymentConfirmation>.Error(
         "Could not obtain a Paymob auth token.");
@@ -141,23 +145,31 @@ internal class PaymobHttpPaymentProvider : IPaymentProvider
         "The Paymob transaction currency does not match the Payment currency.");
     }
 
-    if (root.TryGetProperty("pending", out var pendingElement)
-      && pendingElement.ValueKind == JsonValueKind.True)
+    if (IsTrue(root, "pending"))
     {
       return Result.Success<PaymentConfirmation>(PaymentConfirmation.Pending);
     }
 
-    if (root.TryGetProperty("success", out var successElement)
-      && successElement.ValueKind == JsonValueKind.True)
+    // A transaction counts as confirmed only when it succeeded,
+    // was captured (is_capture), and has not been voided or
+    // refunded: Paymob can report success=true for a refunded
+    // transaction, and is_auth=true without capture means the
+    // funds are only held (the capture may come later).
+    if (IsTrue(root, "success")
+      && IsTrue(root, "is_capture")
+      && !IsTrue(root, "is_void")
+      && !IsTrue(root, "is_voided")
+      && !IsTrue(root, "is_refund")
+      && !IsTrue(root, "is_refunded"))
     {
       return Result.Success<PaymentConfirmation>(PaymentConfirmation.Confirmed);
     }
 
-    // The transaction is neither pending nor successful: the outcome
-    // is unknown (the Paymob Transaction Inquiry does not expose a
-    // decline signal). Report Pending: Declined is final and would
-    // prevent a later successful confirmation (e.g. a retry) of the
-    // same Payment.
+    // The outcome is unknown: the transaction is not pending, but
+    // it did not capture (or is voided/refunded). Paymob's
+    // Transaction Inquiry does not expose a decline signal, so
+    // report Pending: Declined is final and would prevent a later
+    // successful confirmation (e.g. a retry) of the same Payment.
     return Result.Success<PaymentConfirmation>(PaymentConfirmation.Pending);
   }
 
@@ -215,6 +227,16 @@ internal class PaymobHttpPaymentProvider : IPaymentProvider
     }
 
     return null;
+  }
+
+  /// <summary>
+  /// Returns whether the element has the given property with a
+  /// JSON boolean value of true.
+  /// </summary>
+  private static bool IsTrue(JsonElement element, string propertyName)
+  {
+    return element.TryGetProperty(propertyName, out var property)
+      && property.ValueKind == JsonValueKind.True;
   }
 
   /// <summary>
