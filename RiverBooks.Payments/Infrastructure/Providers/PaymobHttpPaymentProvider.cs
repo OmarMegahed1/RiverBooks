@@ -59,7 +59,8 @@ internal class PaymobHttpPaymentProvider : IPaymentProvider
       request,
       cancellationToken,
       statusCode => $"Paymob rejected the payment ({statusCode}).",
-      "Paymob intention response is invalid.");
+      "Paymob intention response is invalid.",
+      "Paymob intention request failed.");
     if (!parseResult.IsSuccess)
     {
       return Result<Guid>.Error(parseResult.Errors.First());
@@ -86,16 +87,7 @@ internal class PaymobHttpPaymentProvider : IPaymentProvider
 
     // The Transaction Inquiry is authenticated with a bearer token
     // obtained from the API key.
-    string? authToken;
-    try
-    {
-      authToken = await GetAuthTokenAsync(cancellationToken);
-    }
-    catch (HttpRequestException)
-    {
-      return Result<PaymentConfirmation>.Error(
-        "Could not obtain a Paymob auth token.");
-    }
+    string? authToken = await GetAuthTokenAsync(cancellationToken);
 
     if (authToken is null)
     {
@@ -117,7 +109,8 @@ internal class PaymobHttpPaymentProvider : IPaymentProvider
       request,
       cancellationToken,
       statusCode => $"Paymob rejected the transaction inquiry ({statusCode}).",
-      "Paymob transaction inquiry response is not valid JSON.");
+      "Paymob transaction inquiry response is not valid JSON.",
+      "Paymob transaction inquiry request failed.");
     if (!parseResult.IsSuccess)
     {
       return Result<PaymentConfirmation>.Error(parseResult.Errors.First());
@@ -175,28 +168,50 @@ internal class PaymobHttpPaymentProvider : IPaymentProvider
 
   /// <summary>
   /// Sends the request and parses the response body as JSON. Returns an
-  /// error when the HTTP call fails or the body is not valid JSON.
+  /// error when the HTTP call fails or the body is not valid JSON. A
+  /// transport-level failure (network error or HttpClient timeout) is
+  /// also an error; cancellation of the caller's token is not (it
+  /// propagates).
   /// </summary>
   private async Task<Result<JsonDocument>> SendAndParseJsonAsync(
     HttpRequestMessage request,
     CancellationToken cancellationToken,
     Func<int, string> httpErrorMessage,
-    string jsonParseErrorMessage)
+    string jsonParseErrorMessage,
+    string requestFailedMessage)
   {
-    using var response = await _httpClient.SendAsync(request, cancellationToken);
-    if (!response.IsSuccessStatusCode)
-    {
-      return Result<JsonDocument>.Error(httpErrorMessage((int)response.StatusCode));
-    }
-
-    var body = await response.Content.ReadAsStringAsync(cancellationToken);
+    HttpResponseMessage response;
     try
     {
-      return Result.Success(JsonDocument.Parse(body));
+      response = await _httpClient.SendAsync(request, cancellationToken);
     }
-    catch (JsonException)
+    catch (HttpRequestException)
     {
-      return Result<JsonDocument>.Error(jsonParseErrorMessage);
+      return Result<JsonDocument>.Error(requestFailedMessage);
+    }
+    // The HttpClient timeout elapsed (the caller's token was not
+    // cancelled); the caller's cancellation still propagates.
+    catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+    {
+      return Result<JsonDocument>.Error(requestFailedMessage);
+    }
+
+    using (response)
+    {
+      if (!response.IsSuccessStatusCode)
+      {
+        return Result<JsonDocument>.Error(httpErrorMessage((int)response.StatusCode));
+      }
+
+      var body = await response.Content.ReadAsStringAsync(cancellationToken);
+      try
+      {
+        return Result.Success(JsonDocument.Parse(body));
+      }
+      catch (JsonException)
+      {
+        return Result<JsonDocument>.Error(jsonParseErrorMessage);
+      }
     }
   }
 
@@ -213,7 +228,8 @@ internal class PaymobHttpPaymentProvider : IPaymentProvider
       request,
       cancellationToken,
       _ => "Paymob auth token request failed.",
-      "Paymob auth token response is not valid JSON.");
+      "Paymob auth token response is not valid JSON.",
+      "Paymob auth token request failed.");
     if (!parseResult.IsSuccess)
     {
       return null;

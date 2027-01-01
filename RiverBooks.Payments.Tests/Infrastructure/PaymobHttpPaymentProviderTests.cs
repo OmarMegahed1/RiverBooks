@@ -57,6 +57,50 @@ public class PaymobHttpPaymentProviderTests
     }
   }
 
+  /// <summary>
+  /// Stub <see cref="HttpMessageHandler"/> that waits for the
+  /// cancellation token, simulating an HttpClient timeout.
+  /// </summary>
+  private sealed class DelayedHttpMessageHandler : HttpMessageHandler
+  {
+    protected override async Task<HttpResponseMessage> SendAsync(
+      HttpRequestMessage request,
+      CancellationToken cancellationToken)
+    {
+      await Task.Delay(Timeout.Infinite, cancellationToken);
+      return new HttpResponseMessage(HttpStatusCode.OK);
+    }
+  }
+
+  /// <summary>
+  /// Stub <see cref="HttpMessageHandler"/> that answers the first
+  /// request with the given response and then waits for the
+  /// cancellation token on later requests.
+  /// </summary>
+  private sealed class FirstResponseThenDelayedHandler : HttpMessageHandler
+  {
+    private readonly HttpResponseMessage _firstResponse;
+    private int _requestCount;
+
+    public FirstResponseThenDelayedHandler(HttpResponseMessage firstResponse)
+    {
+      _firstResponse = firstResponse;
+    }
+
+    protected override async Task<HttpResponseMessage> SendAsync(
+      HttpRequestMessage request,
+      CancellationToken cancellationToken)
+    {
+      if (_requestCount++ == 0)
+      {
+        return _firstResponse;
+      }
+
+      await Task.Delay(Timeout.Infinite, cancellationToken);
+      return new HttpResponseMessage(HttpStatusCode.OK);
+    }
+  }
+
   private static CreatePaymentDetails BuildDetails()
   {
     return new CreatePaymentDetails(
@@ -68,7 +112,8 @@ public class PaymobHttpPaymentProviderTests
   }
 
   private static PaymobHttpPaymentProvider BuildProvider(
-    HttpMessageHandler handler)
+    HttpMessageHandler handler,
+    TimeSpan? httpClientTimeout = null)
   {
     var settings = new PaymobSettings
     {
@@ -82,7 +127,12 @@ public class PaymobHttpPaymentProviderTests
         Fawry = 789
       }
     };
-    return new PaymobHttpPaymentProvider(settings, new HttpClient(handler));
+    var httpClient = new HttpClient(handler);
+    if (httpClientTimeout is not null)
+    {
+      httpClient.Timeout = httpClientTimeout.Value;
+    }
+    return new PaymobHttpPaymentProvider(settings, httpClient);
   }
 
   private static void EnqueueIntentionCreated(StubHttpMessageHandler handler)
@@ -373,6 +423,82 @@ public class PaymobHttpPaymentProviderTests
     result.IsSuccess.Should().BeFalse();
     result.Errors.Should().ContainSingle().Which.Should().Be(
       "Could not obtain a Paymob auth token.");
+  }
+
+  [Fact]
+  public async Task CreatePaymentAsyncReturnsErrorWhenTheIntentionRequestCannotBeSentAsync()
+  {
+    var handler = new ThrowingHttpMessageHandler();
+    var provider = BuildProvider(handler);
+    var details = BuildDetails();
+
+    var result = await provider.CreatePaymentAsync(details);
+
+    result.IsSuccess.Should().BeFalse();
+    result.Errors.Should().ContainSingle().Which.Should().Be(
+      "Paymob intention request failed.");
+  }
+
+  [Fact]
+  public async Task CreatePaymentAsyncReturnsErrorWhenTheIntentionRequestTimesOutAsync()
+  {
+    var handler = new DelayedHttpMessageHandler();
+    var provider = BuildProvider(handler, TimeSpan.FromMilliseconds(500));
+    var details = BuildDetails();
+
+    var result = await provider.CreatePaymentAsync(details);
+
+    result.IsSuccess.Should().BeFalse();
+    result.Errors.Should().ContainSingle().Which.Should().Be(
+      "Paymob intention request failed.");
+  }
+
+  [Fact]
+  public async Task ConfirmPaymentAsyncReturnsErrorWhenTheAuthTokenRequestTimesOutAsync()
+  {
+    var handler = new DelayedHttpMessageHandler();
+    var provider = BuildProvider(handler, TimeSpan.FromMilliseconds(500));
+    var details = BuildDetails();
+
+    var result = await provider.ConfirmPaymentAsync(details);
+
+    result.IsSuccess.Should().BeFalse();
+    result.Errors.Should().ContainSingle().Which.Should().Be(
+      "Could not obtain a Paymob auth token.");
+  }
+
+  [Fact]
+  public async Task ConfirmPaymentAsyncReturnsErrorWhenTheTransactionInquiryRequestCannotBeSentAsync()
+  {
+    var handler = new StubHttpMessageHandler();
+    EnqueueAuthToken(handler);
+    handler.Enqueue(() => throw new HttpRequestException("connection refused"));
+    var provider = BuildProvider(handler);
+    var details = BuildDetails();
+
+    var result = await provider.ConfirmPaymentAsync(details);
+
+    result.IsSuccess.Should().BeFalse();
+    result.Errors.Should().ContainSingle().Which.Should().Be(
+      "Paymob transaction inquiry request failed.");
+  }
+
+  [Fact]
+  public async Task ConfirmPaymentAsyncReturnsErrorWhenTheTransactionInquiryRequestTimesOutAsync()
+  {
+    var firstResponse = new HttpResponseMessage(HttpStatusCode.OK)
+    {
+      Content = new StringContent("{\"token\":\"auth-token\"}")
+    };
+    var handler = new FirstResponseThenDelayedHandler(firstResponse);
+    var provider = BuildProvider(handler, TimeSpan.FromMilliseconds(500));
+    var details = BuildDetails();
+
+    var result = await provider.ConfirmPaymentAsync(details);
+
+    result.IsSuccess.Should().BeFalse();
+    result.Errors.Should().ContainSingle().Which.Should().Be(
+      "Paymob transaction inquiry request failed.");
   }
 
   [Fact]
